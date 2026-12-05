@@ -15,12 +15,43 @@ import pwd
 import shutil
 import subprocess
 import sys
+import re
+import struct
+import uuid
 
 BUNDLE = "VegaUVDAbiFix.kext"
 IDENT = "org.dan.gpu.VegaUVDAbiFix"
 AMD_KEXT = Path("/System/Library/Extensions/AMDRadeonX5000HWServices.kext/Contents/PlugIns/AMDRadeonX5000HWLibs.kext/Contents/MacOS/AMDRadeonX5000HWLibs")
 FIND = bytes.fromhex("4989fd813f580300007541498b")
-SUPPORTED_BUILD = "24H232"
+SUPPORTED_BUILD = "24H241"
+AMD_DRIVER = Path("/System/Library/Extensions/AMDRadeonX5000.kext/Contents/MacOS/AMDRadeonX5000")
+PAYLOAD_SHA256 = "514a6270e365d477958e20c0938815000c339a3073baefdf690c72bf4b64b197"
+VCE_FIND = bytes.fromhex("49c7060000000041813c24580300000f829c000000")
+VCE_INIT = bytes.fromhex("554889e55350b801000000f687490e0000107572b802000000")
+VCE_START = bytes.fromhex("554889e54156534883ec104889fb807f1000740bff833801000041b601eb74")
+
+def check_binary(path, expected_uuid, signatures):
+    if not path.is_file():
+        raise InstallError(f"Missing required driver: {path.name}")
+    data = path.read_bytes()
+    try:
+        if data[:4] != bytes.fromhex("cffaedfe"):
+            raise ValueError("not thin x86_64 Mach-O")
+        n, size = struct.unpack_from("<II", data, 16)
+        cursor, end = 32, 32 + size
+        if end > len(data): raise ValueError("load command bounds")
+        found = []
+        for _ in range(n):
+            cmd, length = struct.unpack_from("<II", data, cursor)
+            if length < 8 or cursor + length > end: raise ValueError("load command bounds")
+            if cmd == 0x1b and length == 24: found.append(str(uuid.UUID(bytes=data[cursor+8:cursor+24])).upper())
+            cursor += length
+        if found != [expected_uuid]: raise ValueError("UUID mismatch")
+    except (ValueError, struct.error) as ex:
+        raise InstallError(f"Unsupported driver {path.name}: {ex}") from ex
+    if any(data.count(sig) != 1 for sig in signatures):
+        raise InstallError(f"Exact patch signature missing or ambiguous in {path.name}")
+
 ENTRY = {
     "Arch": "x86_64",
     "BundlePath": BUNDLE,
@@ -78,9 +109,11 @@ def preflight_payload(root):
         raise InstallError("Missing release payload: payload/VegaUVDAbiFix.kext")
     meta = plistlib.loads(inf.read_bytes())
     if (meta.get("CFBundleIdentifier") != IDENT or
-            meta.get("CFBundleVersion") != "0.2.1" or
+            meta.get("CFBundleVersion") != "0.2.3" or
             meta.get("OSBundleCompatibleVersion") != "0.1.0"):
         raise InstallError("Payload bundle ID/version/compatibility unexpected")
+    if sha256(exe) != PAYLOAD_SHA256:
+        raise InstallError("Payload checksum does not match tested release binary")
     if exe.stat().st_size < 10000:
         raise InstallError("Payload executable appears incomplete")
     return bundle
@@ -103,10 +136,8 @@ def preflight_host(allow_untested):
     )
     if "Vega 64" not in gpu and not allow_untested:
         raise InstallError("Vega 64 GPU not detected; use --allow-untested at your own risk")
-    if not AMD_KEXT.is_file() or AMD_KEXT.read_bytes().count(FIND) != 1:
-        raise InstallError(
-            "Exact AMD HWLibs binary patch signature not found exactly once; refusing to install"
-        )
+    check_binary(AMD_KEXT, "AF4BC84B-8CF5-3635-89AD-891B54E0AE62", (FIND, VCE_FIND, VCE_INIT))
+    check_binary(AMD_DRIVER, "CA0F82D9-AF3C-3B51-AFEF-BD093CB64A92", (VCE_START,))
     return build
 
 
@@ -142,7 +173,8 @@ def write_config(oc, config, fmt):
 def add_plugin(oc, root, backup_dir):
     config, original, fmt = preflight_oc(oc)
     bundle = preflight_payload(root)
-    if find_entries(config) or (oc / "Kexts" / BUNDLE).exists():
+    if (any(re.fullmatch(r"VegaUVDAbiFix(?:-[0-9.]+)?\.kext", e.get("BundlePath", "")) for e in config["Kernel"]["Add"])
+            or (oc / "Kexts" / BUNDLE).exists()):
         raise InstallError("Plugin already present: use status/uninstall; refusing duplicate injection")
     add = config["Kernel"]["Add"]
     lilu_indices = [i for i, e in enumerate(add)
@@ -152,7 +184,7 @@ def add_plugin(oc, root, backup_dir):
     for patch in config["Kernel"].get("Patch", []):
         if (patch.get("Enabled") and
                 patch.get("Identifier") == "com.apple.kext.AMDRadeonX5000HWLibs" and
-                patch.get("Find") == FIND):
+                patch.get("Find") in (FIND, VCE_FIND, VCE_INIT)):
             raise InstallError("Conflicting old OpenCore HWLibs patch is enabled; disable it first")
     print("Preflight passed: OpenCore + Lilu + payload. Preparing full OC backup.")
     backup = new_backup(oc, backup_dir, "before-install")

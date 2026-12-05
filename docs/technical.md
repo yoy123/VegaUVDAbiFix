@@ -1,5 +1,7 @@
 # Root-cause analysis and post-patch results
 
+> Historical investigation / earlier release. The H.264 result is superseded by [v0.2.3 validation](vce-encoding-0.2.3.md).
+
 This page documents observations on a single Mac Pro 5,1, not a claim of universal compatibility.
 
 ## Test machine

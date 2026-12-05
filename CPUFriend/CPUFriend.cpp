@@ -6,6 +6,58 @@
 #include "CPUFriend.hpp"
 #include "UvdRecovery.hpp"
 
+// 0.2.3: exact Vega10 protected firmware path. Never fake native success.
+namespace VceGate {
+using Start = bool (*)(void *);
+using Init = uint32_t (*)(void *, const void *);
+static Start originalStart {};
+static Init originalInit {};
+static bool ready {};
+static bool lastInitSuccess {};
+template <typename T> static T field(const void *base, size_t offset) {
+    T value {}; if (base) memcpy(&value, static_cast<const uint8_t *>(base)+offset, sizeof(value)); return value;
+}
+static bool address(uint64_t a) { return a && !(a & 0xff) && (a >> 48)==0; }
+static bool start(void *engine) {
+    if (!__atomic_load_n(&ready, __ATOMIC_ACQUIRE) || !originalStart || !engine) return false;
+    const auto mem=field<void *>(engine,0x1e8);
+    const auto bytes=field<uint32_t>(engine,0x1dc);
+    const auto started=field<uint8_t>(engine,0x10);
+    const auto refs=field<uint32_t>(engine,0x138);
+    const bool preflight=field<uint8_t>(engine,0x13d)==1 && bytes==774144 &&
+        mem && address(field<uint64_t>(mem,0x20)) &&
+        field<void *>(engine,0x1f0) && field<void *>(engine,0x1f8) && field<void *>(engine,0x200) &&
+        field<void *>(engine,0x50) && field<void *>(engine,0x58) &&
+        ((started==0 && refs==0) || (started==1 && refs>0 && lastInitSuccess));
+    if (!preflight) { SYSLOG("vegauvd", "VCE start refused: allocation/ownership preflight bytes=%u started=%u refs=%u",bytes,started,refs); return false; }
+    if (!started) lastInitSuccess=false;
+    SYSLOG("vegauvd", "VCE native start admitted bytes=%u started=%u refs=%u",bytes,started,refs);
+    const bool result=originalStart(engine);
+    SYSLOG("vegauvd", "VCE native start returned=%u validated_init=%u",result,lastInitSuccess);
+    // Native start already returns false on failed CAIL init. Never convert false to true.
+    return result;
+}
+static uint32_t init(void *ctx,const void *input) {
+    if (!originalInit || !ctx || !input) return 1;
+    const auto fw=field<uint64_t>(ctx,0x9b8), reserved=field<uint64_t>(ctx,0x9b0);
+    const auto inputBase=field<uint64_t>(input,8);
+    const bool valid=field<uint32_t>(input,0)==0xd8 &&
+        (field<uint8_t>(ctx,0xe49)&0x10)==0 &&
+        (field<uint8_t>(ctx,0xe37)&0x40) && (field<uint8_t>(ctx,0x381)&1) && (field<uint8_t>(ctx,0x703)&0x10) &&
+        field<uint32_t>(ctx,0x9a4)==3 &&
+        field<uint32_t>(ctx,0x914)==0 && field<uint32_t>(ctx,0x918)==392960 &&
+        field<uint32_t>(ctx,0x91c)==0 && field<uint32_t>(ctx,0x920)==65536 &&
+        field<uint32_t>(ctx,0x924)==65536 && field<uint32_t>(ctx,0x928)==708608 &&
+        address(fw) && address(reserved) && inputBase==reserved;
+    if (!valid) { SYSLOG("vegauvd", "VCE CAIL init refused: size=%x state=%u windows=%u fw=%u reserved=%u input_match=%u",field<uint32_t>(input,0),(field<uint8_t>(ctx,0xe49)>>4)&1,field<uint32_t>(ctx,0x9a4),address(fw),address(reserved),inputBase==reserved); return 1; }
+    SYSLOG("vegauvd", "VCE CAIL preflight passed; entering native firmware-ready wait");
+    const auto status=originalInit(ctx,input);
+    lastInitSuccess=status==0 && (field<uint8_t>(ctx,0xe49)&0x10);
+    SYSLOG("vegauvd", "VCE CAIL native init status=%u verified=%u",status,lastInitSuccess);
+    return status;
+}
+}
+
 static const char *ioAccelPaths[] = {
     "/System/Library/Extensions/IOAcceleratorFamily2.kext/Contents/MacOS/IOAcceleratorFamily2"
 };
@@ -69,7 +121,7 @@ void CPUFriendPlugin::patchKext(KernelPatcher &patcher, size_t index, mach_vm_ad
         amdAddress = address;
         amdSize = size;
         patchRecovery();
-        patchVceGuard();
+        patchVceGuard(patcher);
         return;
     }
     if (index != targets[2].loadIndex)
@@ -90,6 +142,36 @@ void CPUFriendPlugin::patchKext(KernelPatcher &patcher, size_t index, mach_vm_ad
     }
     if (KernelPatcher::findAndReplace(mem + off, sizeof(find), find, replace))
         SYSLOG("vegauvd", "HWLibs size check patched 0x358 to 0x348 (offset %lu)", static_cast<unsigned long>(off));
+
+    // Experimental VCE firmware descriptor minimum. Preserve VCE startup guard.
+    static const uint8_t vceUuid[] = {0xaf,0x4b,0xc8,0x4b,0x8c,0xf5,0x36,0x35,0x89,0xad,0x89,0x1b,0x54,0xe0,0xae,0x62};
+    static const uint8_t vceFind[] = {0x49,0xc7,0x06,0,0,0,0,0x41,0x81,0x3c,0x24,0x58,0x03,0,0,0x0f,0x82,0x9c,0,0,0};
+    static const uint8_t vceReplace[] = {0x49,0xc7,0x06,0,0,0,0,0x41,0x81,0x3c,0x24,0x48,0x03,0,0,0x0f,0x82,0x9c,0,0,0};
+    size_t vceOff=0, vceDuplicate=0;
+    if (!matchesUuid(address, size, vceUuid) ||
+        !KernelPatcher::findPattern(vceFind, nullptr, sizeof(vceFind), mem, size, &vceOff) ||
+        KernelPatcher::findPattern(vceFind, nullptr, sizeof(vceFind), mem + vceOff + 1, size - vceOff - 1, &vceDuplicate)) {
+        SYSLOG("vegauvd", "VCE ABI candidate refused: HWLibs UUID/signature mismatch");
+        return;
+    }
+    const bool vcePatched = KernelPatcher::findAndReplace(mem + vceOff, sizeof(vceFind), vceFind, vceReplace);
+    SYSLOG("vegauvd", "VCE ABI candidate applied=%u offset=%lu; startup guard unchanged", vcePatched, static_cast<unsigned long>(vceOff));
+    if (!vcePatched || !VceGate::originalStart) return;
+    static const uint8_t initSignature[] = {0x55,0x48,0x89,0xe5,0x53,0x50,0xb8,0x01,0,0,0,0xf6,0x87,0x49,0x0e,0,0,0x10,0x75,0x72,0xb8,0x02,0,0,0};
+    size_t initOff=0, initDup=0;
+    if (!KernelPatcher::findPattern(initSignature,nullptr,sizeof(initSignature),mem,size,&initOff) ||
+        KernelPatcher::findPattern(initSignature,nullptr,sizeof(initSignature),mem+initOff+1,size-initOff-1,&initDup)) {
+        SYSLOG("vegauvd", "VCE CAIL gate signature refused; start remains denied"); return;
+    }
+    patcher.clearError();
+    auto nativeInit=patcher.routeFunctionLong(address+initOff,reinterpret_cast<mach_vm_address_t>(&VceGate::init),true);
+    if (!nativeInit || patcher.getError()!=KernelPatcher::Error::NoError) {
+        SYSLOG("vegauvd", "VCE CAIL gate route failed; start remains denied"); patcher.clearError(); return;
+    }
+    VceGate::originalInit=reinterpret_cast<VceGate::Init>(nativeInit);
+    __atomic_store_n(&VceGate::ready,true,__ATOMIC_RELEASE);
+    SYSLOG("vegauvd", "VCE guarded native startup enabled after both gates verified");
+
 }
 
 void CPUFriendPlugin::patchRecovery() {
@@ -132,7 +214,7 @@ void CPUFriendPlugin::patchRecovery() {
 }
 
 
-void CPUFriendPlugin::patchVceGuard() {
+void CPUFriendPlugin::patchVceGuard(KernelPatcher &patcher) {
     if (vceGuardApplied || amdAddress == 0 || amdSize < 64)
         return;
     // Verified CA0F82D9 AMDVCEHWEngine::start prologue at 0x77dea.
@@ -156,6 +238,15 @@ void CPUFriendPlugin::patchVceGuard() {
         SYSLOG("vegauvd", "VCE safety guard refused: absent or non-unique signature");
         return;
     }
+    patcher.clearError();
+    auto nativeStart=patcher.routeFunctionLong(amdAddress+offset,reinterpret_cast<mach_vm_address_t>(&VceGate::start),true);
+    if (nativeStart && patcher.getError()==KernelPatcher::Error::NoError) {
+        VceGate::originalStart=reinterpret_cast<VceGate::Start>(nativeStart);
+        vceGuardApplied=true;
+        SYSLOG("vegauvd", "VCE startup gate routed; deny until CAIL gate ready"); return;
+    }
+    patcher.clearError();
+    SYSLOG("vegauvd", "VCE startup route failed; attempting original hard guard");
     vceGuardApplied = KernelPatcher::findAndReplace(memory + offset,
                                                      sizeof(before), before, after);
     SYSLOG("vegauvd", "VCE safety guard applied=%u offset=%lu",

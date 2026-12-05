@@ -1,5 +1,7 @@
 # One-time VCE startup capture — armed November 20, 2026
 
+> Historical investigation / earlier release. The H.264 result is superseded by [v0.2.3 validation](vce-encoding-0.2.3.md).
+
 The next reboot is awaiting the user's manual action. The current boot remains 1795224329 (20:25:29 EST). No restart was requested by the installation.
 
 A RunAtLoad LaunchDaemon, `org.dan.gpu.vce-startup-trace`, is installed at `/Library/LaunchDaemons/org.dan.gpu.vce-startup-trace.plist`. It runs local copies of [capture_vce_boot.py](../scripts/capture_vce_boot.py) and [trace_vce_boot.d](../scripts/trace_vce_boot.d) from `/Library/Application Support/VegaUVDAbiFix`.

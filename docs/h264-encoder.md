@@ -1,5 +1,7 @@
 # H.264 hardware encoder diagnosis — November 20, 2026
 
+> Historical investigation / earlier release. The H.264 result is superseded by [v0.2.3 validation](vce-encoding-0.2.3.md).
+
 The current H.264 failure is at VCE engine initialization. Live kernel tracing shows disagreement between Monterey AMDRadeonX5000's engine state and Sequoia AMDRadeonX5000HWLibs' CAIL state. The direct blocking branch is identified; the first transition into this state was not captured.
 
 System: MacPro5,1 / Vega 64, macOS 15.8.2 (24H232), boot 20:25:29 EST, VegaUVDAbiFix 0.2.0. The loaded AMD and IOAccelerator UUIDs remain CA0F82D9-AF3C-3B51-AFEF-BD093CB64A92 and 97A7305C-FB14-39FC-BC20-ED834ABCEB2D. HWLibs UUID is AF4BC84B-8CF5-3635-89AD-891B54E0AE62.

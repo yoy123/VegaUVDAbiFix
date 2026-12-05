@@ -1,5 +1,7 @@
 # Vega 64 VCE crash safety candidate 0.2.1 — 21 November 2026
 
+> Historical investigation / earlier release. The H.264 result is superseded by [v0.2.3 validation](vce-encoding-0.2.3.md).
+
 ## Crash correlation
 
 - Startup tracing was armed once and consumed on the November 20 boot.

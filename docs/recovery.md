@@ -2,7 +2,7 @@
 
 ## Compatibility policy
 
-Validated only on macOS Sequoia 15.8.2 build 24H232, MacPro5,1, Vega 64, and Monterey-derived AMD kernel driver 4.0.8. The program checks Intel x86_64 and Darwin major version 24, confirms the exact 13-byte HWLibs signature appears once on disk, verifies a Lilu entry, and refuses a conflicting legacy AMD patch.
+H.264 encoding validated on macOS Sequoia 15.8.3 build 24H241, MacPro5,1, Vega 64, and Monterey-derived AMD kernel driver 4.0.8. The program checks Intel x86_64 and Darwin major version 24, checks the exact AMD driver and HWLibs UUIDs and unique UVD/VCE signatures, verifies a Lilu entry, and refuses a conflicting legacy AMD patch.
 
 Different Sequoia builds and Vega GPU variants need the --allow-untested flag, but the hard exact-signature guard is never bypassed. A matching signature does not guarantee safe operation on any other ABI version.
 
@@ -47,6 +47,6 @@ OpenCore “injection success” is not enough: macOS must also load the kernel 
 
 Use [hardware-required decoder example](../tests/vt_decode.swift) after generating H.264 and HEVC MP4 files. VTIsHardwareDecodeSupported alone is only a capability declaration.
 
-H.264 hardware encoding is not expected to work in this alpha release. HEVC hardware encoding and both decoder paths are confirmed only on the test machine.
+H.264 hardware encoding is verified on v0.2.3 on the test machine. Other codec paths were tested on earlier builds; long-term and multi-session stability remain unverified. A GPU hang remains possible. Stop testing after a hang, use a known-good EFI, and collect sanitized diagnostics.
 
 For public bug reports, include GPU model, PCI ID, macOS build, OCLP/Lilu/AMD kext versions, kernel patch log, and hardware-required VideoToolbox statuses; remove user names, serials, IPs, and device UUIDs.

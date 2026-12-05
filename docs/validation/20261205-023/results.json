@@ -1,0 +1,31 @@
+{
+  "ffmpeg_returncode": 0,
+  "probe": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "nb_read_frames": "24"
+      }
+    ]
+  },
+  "before": {
+    "HWChannel VCE | Commands Completed": 0,
+    "HWChannel VCE | Commands Submitted": 0,
+    "HWChannel VCELLQ | Commands Completed": 0,
+    "HWChannel VCELLQ | Commands Submitted": 0
+  },
+  "after": {
+    "HWChannel VCE | Commands Completed": 0,
+    "HWChannel VCE | Commands Submitted": 0,
+    "HWChannel VCELLQ | Commands Completed": 54,
+    "HWChannel VCELLQ | Commands Submitted": 54
+  },
+  "delta": {
+    "HWChannel VCE | Commands Completed": 0,
+    "HWChannel VCE | Commands Submitted": 0,
+    "HWChannel VCELLQ | Commands Completed": 54,
+    "HWChannel VCELLQ | Commands Submitted": 54
+  }
+}

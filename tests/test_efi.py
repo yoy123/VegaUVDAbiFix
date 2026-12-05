@@ -39,11 +39,16 @@ class OpenCoreInstallerTests(unittest.TestCase):
     def read(self):
         return plistlib.loads((self.oc / "config.plist").read_bytes())
 
+    def test_mock_gate_matches_production_source(self):
+        source = (ROOT / "CPUFriend/CPUFriend.cpp").read_text()
+        mock = (ROOT / "tests/test_vce_gate.cpp").read_text()
+        self.assertIn(source[source.index("namespace VceGate {"):source.index("static const char *ioAccelPaths")], mock)
+
     def test_release_payload_integrity(self):
         plugin = installer.preflight_payload(ROOT)
         self.assertEqual(
             installer.sha256(plugin / "Contents/MacOS/VegaUVDAbiFix"),
-            "87dadada664598ae24cf11125ec052effe0fa458a7df6fba13d40e95e3873758",
+            "514a6270e365d477958e20c0938815000c339a3073baefdf690c72bf4b64b197",
         )
 
     def test_install_preserves_existing_entries_and_backups(self):
@@ -63,6 +68,13 @@ class OpenCoreInstallerTests(unittest.TestCase):
 
     def test_install_refuses_duplicate(self):
         installer.add_plugin(self.oc, ROOT, self.backups)
+        with self.assertRaisesRegex(installer.InstallError, "already present"):
+            installer.add_plugin(self.oc, ROOT, self.backups)
+
+    def test_install_refuses_versioned_entry(self):
+        cfg = self.read()
+        cfg["Kernel"]["Add"].append({"BundlePath": "VegaUVDAbiFix-0.2.2.kext", "Enabled": True})
+        (self.oc / "config.plist").write_bytes(plistlib.dumps(cfg))
         with self.assertRaisesRegex(installer.InstallError, "already present"):
             installer.add_plugin(self.oc, ROOT, self.backups)
 

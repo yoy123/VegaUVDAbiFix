@@ -17,6 +17,9 @@ jobs:
           import plistlib
           from pathlib import Path
           p = plistlib.loads(Path("payload/VegaUVDAbiFix.kext/Contents/Info.plist").read_bytes())
-          assert p["CFBundleVersion"] == p["OSBundleCompatibleVersion"] == "0.1.0"
+          assert p["CFBundleVersion"] == "0.2.3" and p["OSBundleCompatibleVersion"] == "0.1.0"
           assert p["CFBundleIdentifier"] == "org.dan.gpu.VegaUVDAbiFix"
           PY
+
+      - name: VCE guard mock tests
+        run: c++ -std=c++17 -O2 tests/test_vce_gate.cpp -o /tmp/vce-gate-test && /tmp/vce-gate-test
