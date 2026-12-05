@@ -1,0 +1,86 @@
+{
+  "h264_encode": {
+    "exit": 0,
+    "delta": {
+      "HWChannel UVDDec | Commands Completed": 0,
+      "HWChannel UVDDec | Commands Submitted": 0,
+      "HWChannel UVDEnc | Commands Completed": 0,
+      "HWChannel UVDEnc | Commands Submitted": 0,
+      "HWChannel UVDEncLLQ | Commands Completed": 0,
+      "HWChannel UVDEncLLQ | Commands Submitted": 0,
+      "HWChannel VCE | Commands Completed": 0,
+      "HWChannel VCE | Commands Submitted": 0,
+      "HWChannel VCELLQ | Commands Completed": 54,
+      "HWChannel VCELLQ | Commands Submitted": 54
+    },
+    "probe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "nb_read_frames": "24"
+        }
+      ]
+    }
+  },
+  "h264_decode": {
+    "exit": 0,
+    "delta": {
+      "HWChannel UVDDec | Commands Completed": 26,
+      "HWChannel UVDDec | Commands Submitted": 26,
+      "HWChannel UVDEnc | Commands Completed": 0,
+      "HWChannel UVDEnc | Commands Submitted": 0,
+      "HWChannel UVDEncLLQ | Commands Completed": 0,
+      "HWChannel UVDEncLLQ | Commands Submitted": 0,
+      "HWChannel VCE | Commands Completed": 0,
+      "HWChannel VCE | Commands Submitted": 0,
+      "HWChannel VCELLQ | Commands Completed": 0,
+      "HWChannel VCELLQ | Commands Submitted": 0
+    },
+    "hardware_pixel_format": true,
+    "24_frames_no_errors": true
+  },
+  "hevc_encode": {
+    "exit": 0,
+    "delta": {
+      "HWChannel UVDDec | Commands Completed": 0,
+      "HWChannel UVDDec | Commands Submitted": 0,
+      "HWChannel UVDEnc | Commands Completed": 0,
+      "HWChannel UVDEnc | Commands Submitted": 0,
+      "HWChannel UVDEncLLQ | Commands Completed": 29,
+      "HWChannel UVDEncLLQ | Commands Submitted": 29,
+      "HWChannel VCE | Commands Completed": 0,
+      "HWChannel VCE | Commands Submitted": 0,
+      "HWChannel VCELLQ | Commands Completed": 0,
+      "HWChannel VCELLQ | Commands Submitted": 0
+    },
+    "probe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "hevc",
+          "nb_read_frames": "24"
+        }
+      ]
+    }
+  },
+  "hevc_decode": {
+    "exit": 0,
+    "delta": {
+      "HWChannel UVDDec | Commands Completed": 26,
+      "HWChannel UVDDec | Commands Submitted": 26,
+      "HWChannel UVDEnc | Commands Completed": 0,
+      "HWChannel UVDEnc | Commands Submitted": 0,
+      "HWChannel UVDEncLLQ | Commands Completed": 0,
+      "HWChannel UVDEncLLQ | Commands Submitted": 0,
+      "HWChannel VCE | Commands Completed": 0,
+      "HWChannel VCE | Commands Submitted": 0,
+      "HWChannel VCELLQ | Commands Completed": 0,
+      "HWChannel VCELLQ | Commands Submitted": 0
+    },
+    "hardware_pixel_format": true,
+    "24_frames_no_errors": true
+  }
+}

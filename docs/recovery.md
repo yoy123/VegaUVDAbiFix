@@ -47,6 +47,6 @@ OpenCore “injection success” is not enough: macOS must also load the kernel 
 
 Use [hardware-required decoder example](../tests/vt_decode.swift) after generating H.264 and HEVC MP4 files. VTIsHardwareDecodeSupported alone is only a capability declaration.
 
-H.264 hardware encoding is verified on v0.2.3 on the test machine. Other codec paths were tested on earlier builds; long-term and multi-session stability remain unverified. A GPU hang remains possible. Stop testing after a hang, use a known-good EFI, and collect sanitized diagnostics.
+H.264 and HEVC hardware encoding and decoding are all verified on the same v0.2.3 kext on the test machine; see [combined validation](combined-codec-validation.md). Long-term and multi-session stability remain unverified. A GPU hang remains possible. Stop testing after a hang, use a known-good EFI, and collect sanitized diagnostics.
 
 For public bug reports, include GPU model, PCI ID, macOS build, OCLP/Lilu/AMD kext versions, kernel patch log, and hardware-required VideoToolbox statuses; remove user names, serials, IPs, and device UUIDs.

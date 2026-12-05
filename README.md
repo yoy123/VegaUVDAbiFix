@@ -1,20 +1,21 @@
 # VegaUVDAbiFix
 
-**v0.2.3-alpha — H.264 hardware encoding verified on Vega 64 / Sequoia.** Experimental OpenCore/Lilu plugin for the Monterey-derived AMD driver stack used by OCLP on Intel Macs. This release preserves the UVD decoder correction and bounded-clear recovery patch, fixes a separate VCE firmware descriptor mismatch, and replaces the unconditional VCE crash guard with conditional native startup checks.
+**v0.2.3-alpha.1 — Combined H.264 and HEVC hardware encoding and decoding verified on Vega 64 / Sequoia.** Experimental OpenCore/Lilu plugin for the Monterey-derived AMD driver stack used by OCLP on Intel Macs. This release preserves the UVD decoder correction and bounded-clear recovery patch, fixes a separate VCE firmware descriptor mismatch, and replaces the unconditional VCE crash guard with conditional native startup checks.
 
-[Download v0.2.3-alpha](https://github.com/yoy123/VegaUVDAbiFix/releases/tag/v0.2.3-alpha) | [Technical implementation and validation](docs/vce-encoding-0.2.3.md) | [Recovery](docs/recovery.md)
+[Download v0.2.3-alpha.1](https://github.com/yoy123/VegaUVDAbiFix/releases/tag/v0.2.3-alpha.1) | [Technical implementation and validation](docs/vce-encoding-0.2.3.md) | [Recovery](docs/recovery.md)
 
 ## Results on tested system
 
 Mac Pro 5,1 (dual X5690, no AVX2), Radeon RX Vega 64 8 GB, macOS Sequoia 15.8.3 (24H241), Monterey AMD driver 4.0.8, Lilu 1.7.1. The exact tested v0.2.3 binary is included.
 
-| Operation | Evidence |
-| --- | --- |
-| H.264 hardware encoding | **v0.2.3: 24/24 frames, 54/54 VCELLQ commands, software fallback disabled** |
-| H.264 / HEVC decoding | v0.2.2: 24/24 frames each via VideoToolbox; earlier hardware-required validation documented |
-| HEVC encoding | v0.2.2: hardware-required session creation and hardware property true; earlier 24-frame encode documented |
+| Operation | Frames | GPU queue commands submitted/completed |
+| --- | --- | --- |
+| H.264 hardware encoding | 24/24 | VCELLQ 54/54 |
+| H.264 hardware decoding | 24/24 | UVDDec 26/26 |
+| HEVC hardware encoding | 24/24 | UVDEncLLQ 29/29 |
+| HEVC hardware decoding | 24/24 | UVDDec 26/26 |
 
-Only the H.264 encode result above was revalidated on v0.2.3 for this release. Long-duration encoding, sleep/wake, concurrent sessions, GPU reset recovery, and other GPUs/builds remain unvalidated. This is an alpha, not a general stability fix.
+All four operations passed sequentially on the same boot and exact v0.2.3 kext, with software encoder fallback disabled, hardware decode output format confirmed, and matching GPU command counts. **One installer, one kext, both codecs.** The alpha.1 suffix is a documentation/packaging revision; the kext is unchanged from v0.2.3. [Combined test evidence and instructions](docs/combined-codec-validation.md). Long-duration encoding, sleep/wake, concurrent sessions, GPU reset recovery, and other GPUs/builds remain unvalidated.
 
 ## What it patches
 
@@ -37,7 +38,7 @@ The patch operates in kernel memory, not on Apple system binaries. Exact target 
 
 1. Make an **independent, full EFI backup** and prepare a known-good recovery USB before changing boot files.
 2. In Terminal, run **diskutil list** and identify the actual EFI partition used by your OpenCore. Do not assume it is disk0s1.
-3. Download and extract the [v0.2.3-alpha release archive](https://github.com/yoy123/VegaUVDAbiFix/releases/tag/v0.2.3-alpha).
+3. Download and extract the [v0.2.3-alpha.1 release archive](https://github.com/yoy123/VegaUVDAbiFix/releases/tag/v0.2.3-alpha.1).
 4. From the extracted release directory, run (replace disk0s1 with your own EFI identifier):
 
         sudo ./install.sh --efi disk0s1
@@ -45,7 +46,7 @@ The patch operates in kernel memory, not on Apple system binaries. Exact target 
 5. Type INSTALL when prompted. The installer validates the Mac, GPU, AMD binary signature, Lilu, package and OpenCore configuration; backs up the entire existing EFI/OC folder to the user's home directory; injects one Kernel/Add entry immediately after Lilu; verifies the result; and unmounts the selected EFI if it mounted it.
 6. **Reboot manually only after you are ready.** The installer never reboots.
 
-Backups go to ~/VegaUVDAbiFix-backups by default, or to a custom --backup-dir. Avoid storing your only backup on the same drive. For untested Sequoia build/GPU combinations, use --allow-untested only after understanding the risks; the exact driver UUID and signature checks is always mandatory.
+Backups go to ~/VegaUVDAbiFix-backups by default, or to a custom --backup-dir. Avoid storing your only backup on the same drive. For untested Sequoia build/GPU combinations, use --allow-untested only after understanding the risks; the exact driver UUID and signature checks are always mandatory.
 
 ### Upgrading from a previous release
 

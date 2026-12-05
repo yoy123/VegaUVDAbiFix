@@ -1,12 +1,18 @@
-## H.264 hardware encoding restored — experimental alpha
+## Combined H.264 + HEVC hardware acceleration — one package
 
-On MacPro5,1 / Vega 64 / Sequoia 15.8.3 (24H241), v0.2.3 encoded 24/24 H.264 frames using VideoToolbox with software fallback disabled. The VCELLQ GPU counters recorded 54 submitted and 54 completed commands. FFmpeg exited successfully and ffprobe independently counted 24 H.264 frames.
+All four hardware operations passed on the same loaded VegaUVDAbiFix 0.2.3 kext on MacPro5,1 / Vega 64 / Sequoia 15.8.3 (24H241):
 
-- Corrects the separate VCE firmware-context descriptor minimum from 0x358 to 0x348.
-- Replaces the unconditional VCE startup guard with allocation, ownership and protected-firmware preflight gates that preserve native initialization and error returns.
-- Preserves the existing UVD decoding and bounded-clear recovery patches.
-- Includes the exact tested x86_64 kext, source, installer, validation evidence and recovery instructions.
+| Operation | Frames | GPU commands submitted/completed |
+| --- | --- | --- |
+| H.264 encode | 24/24 | VCELLQ 54/54 |
+| H.264 decode | 24/24 | UVDDec 26/26 |
+| HEVC encode | 24/24 | UVDEncLLQ 29/29 |
+| HEVC decode | 24/24 | UVDDec 26/26 |
 
-**Compatibility:** validated on the exact Monterey AMD X5000 / Sequoia HWLibs binary combination. Other builds and GPUs are not validated. Long-duration encoding, concurrent sessions and GPU reset stability are not established. This is an unsigned experimental kernel extension; prepare a tested fallback EFI and a complete backup before installation.
+Both encoders prohibited software fallback; both decoders returned hardware VideoToolbox frames with zero errors. **One ZIP, one installer, one kext for both codecs.**
 
-See [implementation and verification](docs/vce-encoding-0.2.3.md), [recovery](docs/recovery.md), and the README for installation. Existing installations must avoid duplicate plugin entries.
+The alpha.1 release updates packaging, documentation and validation evidence without changing the tested v0.2.3 kext. It includes the UVD decoder and bounded-clear recovery fixes, HEVC encoding support through UVD, and the VCE firmware-descriptor correction and guarded native H.264 startup.
+
+See [combined test instructions and evidence](docs/combined-codec-validation.md), [technical implementation](docs/vce-encoding-0.2.3.md), and [recovery](docs/recovery.md).
+
+Experimental unsigned kernel extension; exact driver combination only. Long-duration, concurrent, other-build and reset-recovery behavior remain unvalidated. Prepare a tested fallback EFI and full backup. Existing v0.2.3 users need no reinstall for this documentation revision.

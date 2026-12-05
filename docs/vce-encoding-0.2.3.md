@@ -25,6 +25,8 @@ ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=codec_na
 
 Capture `ioreg -r -c IOAccelerator -l` before and after and inspect `HWChannel VCELLQ | Commands Submitted` and `Commands Completed`. The test returned exit code 0 and ffprobe counted 24 H.264 frames. Both VCELLQ counters increased by 54; the other VCE queue remained zero. [Sanitized machine-readable results](validation/20261205-023/results.json).
 
+For the subsequent same-boot verification of both encoders and both decoders, see [combined codec validation](combined-codec-validation.md).
+
 ## Limitations and rollback
 
 The result is a short single-session test on one Mac. No guarantee of 1080p/4K throughput, concurrent sessions, power transitions, reset recovery, or long-duration stability. The exact preflight deliberately restricts support. The gate uses a shared last-init-success flag and private structure offsets, not a fully validated multi-engine lifecycle model. Native initialization may still hang; do not repeatedly trigger a failing test. Prepare an independent bootable EFI and restore the prior verified configuration if needed. v0.2.1/0.2.2 guard behavior intentionally disabled H.264 encoding. The original root-patched drivers remain unmodified on disk.
